@@ -1,18 +1,22 @@
 # mirror-plugin
 
-一个通过全局 Gradle 属性选择 Maven 镜像的 Settings 插件。插件会在
-`settings.gradle(.kts)` 执行完成后检查依赖仓库；如果选中的镜像尚不存在，
-就将它插入 `dependencyResolutionManagement.repositories` 的第一个位置。
+一个通过 Gradle 属性选择 Maven 镜像的 Settings 插件。插件在
+`settings.gradle(.kts)` 求值完成后，将选中的镜像插到
+`dependencyResolutionManagement.repositories` 的首位。
+如果列表中已有相同 URL 的 Maven 仓库，则保留原有顺序。比较 URL 时忽略末尾的斜杠。
 
 ## 通过 submodule 使用
 
-将仓库加入项目，例如：
+在项目根目录添加子模块。
 
 ```shell
 git submodule add https://github.com/storytellerF/mirror-plugin.git gradle/mirror-plugin
 ```
 
-在项目的 `settings.gradle.kts` 顶部配置 included build 并应用插件：
+克隆已声明该子模块的项目后，在项目根目录运行 `git submodule update --init -- gradle/mirror-plugin`。
+
+在项目的 `settings.gradle.kts` 顶部配置 included build 并应用插件。已有同名代码块时，
+将对应的配置合并进去。
 
 ```kotlin
 pluginManagement {
@@ -31,7 +35,7 @@ dependencyResolutionManagement {
 }
 ```
 
-Groovy DSL：
+Groovy DSL 的插件配置如下。
 
 ```groovy
 pluginManagement {
@@ -45,28 +49,33 @@ plugins {
 
 ## 全局配置
 
-在 `~/.gradle/gradle.properties` 中选择预置镜像：
+在 Gradle 用户目录的 `gradle.properties` 中选择预置镜像。默认文件为
+`~/.gradle/gradle.properties`。设置了 `GRADLE_USER_HOME` 时，使用该目录下的文件。
 
 ```properties
 mavenMirror=aliyun
 ```
 
-支持的值：
-
-- `aliyun`
-- `tencent`
-- `huawei`
-- `none`（禁用）
-
-`mavenMirror` 只接受上述预置名称。自定义镜像地址必须通过
-`mavenMirrorUrl` 指定；它的优先级高于 `mavenMirror`：
+预置名称有 `aliyun`、`tencent` 和 `huawei`，大小写均可。
+自定义地址通过 `mavenMirrorUrl` 指定。
 
 ```properties
 mavenMirrorUrl=https://example.com/repository/maven-public/
 ```
 
-如果两个属性都未设置，插件不会修改仓库列表。插件只处理项目依赖仓库，
-不会改变加载插件自身所使用的 `pluginManagement.repositories`。
+`mavenMirrorUrl` 去掉首尾空白后有值时，插件会选择该地址，即使 `mavenMirror` 设为 `none`。
+未指定自定义地址时，未知的 `mavenMirror` 值会导致构建报错。
+要禁用镜像，请清除 `mavenMirrorUrl`，并将 `mavenMirror` 设为 `none` 或清除该属性。
+
+## 仓库作用范围
+
+镜像适用于从 `dependencyResolutionManagement.repositories` 解析的项目依赖。
+在 Gradle 默认的 `PREFER_PROJECT` 模式下，项目如果在自己的 `build.gradle(.kts)` 中
+声明仓库，就会使用项目级仓库。要优先使用 Settings 中的仓库，可在
+`dependencyResolutionManagement` 中将 `repositoriesMode` 设为 `PREFER_SETTINGS`。
+参见 [Gradle 仓库模式](https://docs.gradle.org/current/userguide/centralizing_repositories.html#sec:repositories-mode)。
+
+插件仓库仍在 `pluginManagement.repositories` 中配置。
 
 ## 本地验证
 
